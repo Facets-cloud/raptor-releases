@@ -683,15 +683,18 @@ raptor get iac-module --source CUSTOM      # Only custom modules
 raptor get iac-module --stage PUBLISHED    # Only published modules
 raptor get iac-module --type service --flavor k8s
 
-# Download module source code (by TYPE/FLAVOR/VERSION)
+# Show a module's details (the default; downloads nothing)
 raptor get iac-module service/k8s/0.2
+raptor get iac-module service/k8s/0.2 -o json
+
+# Download module source code (by TYPE/FLAVOR/VERSION)
 raptor get iac-module service/k8s/0.2 --save-to ./modules/
+raptor get iac-module service/k8s/0.2 --save-to .   # into the current directory
 
 # Download module by ID (from wide output)
 raptor get iac-module 68c26fb6a96f --save-to service-k8s.zip
 
-# View module details and usages
-raptor get iac-module service/k8s/0.2 --details
+# View module usages
 raptor get iac-module service/k8s/0.2 --usages
 
 # List publish history
@@ -1182,6 +1185,14 @@ raptor module init \
 # Inspect the working module / validate it
 raptor module show
 raptor module validate            # -f points at a module dir (default: .)
+# Facets-renamed providers an input consumes (hashicorp/azurerm3, azurerm4, aws5, ...)
+# are not on the public registry. For terraform init, validate downloads each one's
+# upstream binary once into ~/.raptor/tf-provider-mirror (checksum-verified against
+# the registry) and serves it from there via a temporary TF_CLI_CONFIG_FILE. The same
+# applies to the pre-upload validation in `create iac-module`.
+# Provider versions follow the Control Plane output type (init runs with -upgrade).
+# If your own terraform CLI config has a provider_installation block, raptor
+# leaves installation to it and prints a warning. Details: docs/2026-11-26-provider-mirror.md
 
 # Preview the module's UI form locally — renders the REAL control-plane React
 # form in headless Chrome (no control plane needed). Requires Chrome/Chromium.
