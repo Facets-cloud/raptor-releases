@@ -896,6 +896,24 @@ to remove and the result would just be an empty override. Use `--unset` on its o
 to drop a key and keep the rest. `--yes`/`-y` skips the diff confirmation.
 `--disabled`/`--enabled` are mutually exclusive.
 
+`${...}` references (resource outputs, `${blueprint.self.*}` variables and secrets)
+belong in the blueprint: they already resolve per environment, so set them with
+`raptor apply resource KIND/NAME --set`. A change that adds or changes a `${...}`
+value in an env override is refused unless it gives a reason with
+`--exception "<why>"`. The reason is recorded in the override changelog as
+`[$-ref exception] <why>` (followed by any `-m` text) and shows in
+`raptor get resource-overrides --history`. References the stored override already
+holds are not re-checked, `--dry-run` is refused the same way, and `--exception`
+on a change that adds no reference is an error. An escaped `$${...}` is literal
+text, not a reference, and is not checked. Bulk spec calls apply the same
+rule to every target.
+
+```bash
+raptor apply override service/api -p myproject -e prod \
+  --set spec.db_host='${mysql.dr-replica.out.interfaces.writer.host}' \
+  --exception "prod reads from the DR replica during the migration"
+```
+
 The "nothing to apply" short-circuit compares the **override document** — the
 artifact the command writes — not the merged blueprint ⊕ override config. Re-running
 an identical apply is still skipped, but a change that only affects the override
