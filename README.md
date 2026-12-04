@@ -1,5 +1,16 @@
 # Raptor - Facets Control Plane CLI
 
+## Upgrade note: CI environment teardowns
+
+After upgrading, existing CI teardowns such as `raptor destroy environment ... || true`
+that do not pass an ack will go RED: the destroy is refused and the following state
+re-check fails because the environment remains RUNNING. Set the `RAPTOR_DESTROY_ACK`
+repository variable (or GitLab CI/CD variable) to the ack value raptor prints when the
+command is run once without an ack, then pass it as `--ack "$RAPTOR_DESTROY_ACK"` in
+the teardown step. Use `${RAPTOR_DESTROY_ACK:?}` so a missing variable fails clearly. On GitHub Actions a repository variable is not a shell variable: map it in the
+teardown step with `env: RAPTOR_DESTROY_ACK: ${{ vars.RAPTOR_DESTROY_ACK }}`. Teardowns
+need raptor 0.1.146 or later, the first release that accepts `--ack`.
+
 A kubectl-style CLI tool for managing Facets Control Plane resources, infrastructure, and deployments.
 
 ## Installation
@@ -825,7 +836,8 @@ raptor create unlock-state-release -p myproject -e dev --lock-id <LOCK_ID>
 # Launch (provision) an environment; -w tails the launch
 raptor launch environment dev -p myproject -w
 
-# Tear an environment down (requires --yes)
+# Tear an environment down (requires --yes and an ack: raptor refuses, names
+# the ack and prints its rule; re-run with it only when the rule holds)
 raptor destroy environment dev -p myproject --yes -w
 ```
 
@@ -898,14 +910,19 @@ to drop a key and keep the rest. `--yes`/`-y` skips the diff confirmation.
 
 `${...}` references (resource outputs, `${blueprint.self.*}` variables and secrets)
 belong in the blueprint: they already resolve per environment, so set them with
-`raptor apply resource KIND/NAME --set`. A change that adds or changes a `${...}`
+`raptor apply resource KIND/NAME --set-string`, or with `--set-json` on the whole
+list for a reference inside a list (the error prints the exact command). A change
+that adds or changes a `${...}`
 value in an env override is refused unless it gives a reason with
 `--exception "<why>"`. The reason is recorded in the override changelog as
 `[$-ref exception] <why>` (followed by any `-m` text) and shows in
-`raptor get resource-overrides --history`. References the stored override already
-holds are not re-checked, `--dry-run` is refused the same way, and `--exception`
-on a change that adds no reference is an error. An escaped `$${...}` is literal
-text, not a reference, and is not checked. Bulk spec calls apply the same
+`raptor get resource-overrides --history`. A stored value is left alone only
+while its whole string stays the same at the same path; editing text around a
+reference counts as a change. An unset-only change never needs `--exception`
+(removing a reference adds none); an unset combined with a new reference still
+does. `--dry-run` is refused the same way, and `--exception` on a change that adds
+no reference is an error. An escaped `$${...}` is literal text, not a reference,
+and is not checked. Bulk spec calls apply the same
 rule to every target.
 
 ```bash
