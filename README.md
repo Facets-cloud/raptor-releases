@@ -255,6 +255,31 @@ raptor create release -p myproject -e dev --target service/api -w
 # View release logs
 raptor logs release -p myproject -e dev -f <RELEASE_ID>
 
+# Follow a long release: -f stops after 30m with no new log line and no status
+# change (a QUEUED or PENDING_APPROVAL release never stops this way).
+# --idle-timeout 0 waits forever.
+raptor logs release -p myproject -e dev -f --idle-timeout 2h <RELEASE_ID>
+
+# Every control-plane request is bounded (default 5m) until its answer arrives.
+# A JSON request is bounded end to end; an upload or download only until the
+# response headers, so a large module zip can take as long as it needs. Raise
+# the bound on a slow control plane; 0 removes it.
+RAPTOR_HTTP_TIMEOUT=15m raptor create release -p myproject -e dev -w
+
+# A write that got no answer (a timeout or a dropped connection) may still
+# have been applied: raptor says so. Release triggers (also on a 502/503/504)
+# and bulk blueprint writes name the read to run before retrying.
+```
+
+**Behaviour change for CI (after v0.1.146):** `raptor logs release -f` used to follow
+a release until it ended, however long it went quiet. It now stops after 30
+minutes with no new log line and no status change (`--idle-timeout`, default
+`30m`), and exits non-zero naming the release and how to check it. Time spent
+waiting (`QUEUED`, `PENDING_APPROVAL`, `APPROVED`) does not count. A pipeline
+step that follows a release whose terraform can be silent for over 30 minutes
+should pass `--idle-timeout 0` (the old behaviour) or a longer bound.
+
+```bash
 # Tag a release after it exists (see Labels below)
 raptor set release-labels <RELEASE_ID> -p myproject -e dev --label stable
 ```
