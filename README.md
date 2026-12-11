@@ -127,10 +127,13 @@ Use the interactive login command:
 raptor login                          # the [default] profile
 raptor login --profile acme           # a profile called acme; [default] does not change
 raptor login --profile acme --local   # also pin the current folder to acme
+raptor login --profile acme --url https://acme.console.facets.cloud   # no prompts
 ```
 
 This will:
-1. Ask for your Control Plane URL, and a profile name if `--profile` is not given.
+1. Take the Control Plane URL from `--url`, else from the profile you name when it
+   already has one saved (so a re-login asks nothing), else ask for it. Ask for a
+   profile name if `--profile` is not given.
    When `[default]` points at another control plane, the suggested name is the
    new host's first label (for example `acme`). raptor replaces `[default]` only
    when you type `default`.
@@ -353,6 +356,10 @@ raptor delete release-ai-context 6a86f8c6... -p myproject -e dev -y
 ```bash
 # List environments in a project
 raptor get environments -p myproject
+
+# Change or clear the description of an environment
+raptor set environment dev -p myproject --description "Fully deployed"
+raptor set environment dev -p myproject --description ""
 
 # Check whether a resource has changes pending release (same rule as the UI badge)
 raptor get resource-status -p myproject -e dev service/api
