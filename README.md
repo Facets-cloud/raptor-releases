@@ -943,24 +943,20 @@ to drop a key and keep the rest. `--yes`/`-y` skips the diff confirmation.
 `${...}` references (resource outputs, `${blueprint.self.*}` variables and secrets)
 belong in the blueprint: they already resolve per environment, so set them with
 `raptor apply resource KIND/NAME --set-string`, or with `--set-json` on the whole
-list for a reference inside a list (the error prints the exact command). A change
-that adds or changes a `${...}`
-value in an env override is refused unless it gives a reason with
-`--exception "<why>"`. The reason is recorded in the override changelog as
-`[$-ref exception] <why>` (followed by any `-m` text) and shows in
-`raptor get resource-overrides --history`. A stored value is left alone only
-while its whole string stays the same at the same path; editing text around a
-reference counts as a change. An unset-only change never needs `--exception`
-(removing a reference adds none); an unset combined with a new reference still
-does. `--dry-run` is refused the same way, and `--exception` on a change that adds
-no reference is an error. An escaped `$${...}` is literal text, not a reference,
-and is not checked. Bulk spec calls apply the same
-rule to every target.
+list for a reference inside a list (the error prints the exact command). Use
+`--allow-dollar-in-override "<why>"` to add a reference to an environment
+override or deliberately replace a blueprint reference. One reason covers both
+in the same command. The changelog records the reason in
+`raptor get resource-overrides --history`. Editing the text around a reference
+counts as adding one. Undoing an override with `--unset` needs no reason.
+An escaped `$${...}` is literal text. Dry runs and bulk spec changes use the
+same checks. Use `--exception "<why>"` for an override key the module schema
+does not declare.
 
 ```bash
 raptor apply override service/api -p myproject -e prod \
   --set spec.db_host='${mysql.dr-replica.out.interfaces.writer.host}' \
-  --exception "prod reads from the DR replica during the migration"
+  --allow-dollar-in-override "prod reads from the DR replica during the migration"
 ```
 
 The "nothing to apply" short-circuit compares the **override document** — the
@@ -1068,6 +1064,9 @@ raptor get account-token-details --stack myproject
 # Create a cloud account (interactive credential entry); -w waits for validation
 raptor create account --provider aws --name my-aws -w
 
+# GCP is keyless (workload identity) via a CP setup link; --key for the SA-key flow
+raptor create account --provider gcp --name my-gcp --project my-gcp-project -w
+
 # Create a VCS account with a personal access token
 raptor create github-account --name gh --username me --token <TOKEN> [--org ORG] [--enterprise-host HOST]
 raptor create gitlab-account --name gl --username me --token <TOKEN>
@@ -1097,6 +1096,11 @@ raptor get user-group <GROUP_ID>
 
 # Invite users (optionally straight into a group)
 raptor create user --emails alice@example.com,bob@example.com --group <GROUP_ID>
+
+# Service accounts: identities for machines, with their own tokens
+raptor get service-accounts
+raptor create service-account billing@example.com --group <GROUP_ID>
+raptor create access-token nightly --service-account billing@example.com --full
 
 # Create a group with a base role and optional scoping
 raptor create user-group --name platform --base-role ADMIN \
