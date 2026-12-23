@@ -388,6 +388,33 @@ raptor get resource-outputs -p myproject -e dev service/api
 raptor get kubeconfig -p myproject -e dev
 ```
 
+### Configuration Search
+
+`raptor query` searches the effective (blueprint + override) configuration of
+many resources, projects and environments in one control-plane call
+(`POST /cc-ui/v1/query`). Disabled resources are included unless you pass
+`--enabled`.
+
+```bash
+# Where "redis" appears in one environment (search ignores case)
+raptor query redis -p myproject -e prod
+
+# A structured condition, deployed resources only
+raptor query -e prod --enabled --where '{"key":"LOG_LEVEL","value":"debug","source":"override"}'
+
+# Resources that reference a secret, as JSON
+raptor query '${blueprint.self.secrets.DB_PASSWORD}' -p myproject -o json
+
+# The whole request body from stdin, up to 200 resources
+echo '{"search":["log level"],"scope":{"environment":["prod"]}}' | raptor query -f - --limit 200 -o json
+```
+
+Flags: `-p`, `-e`, `--type`, `--name` (globs), `--flavor`, `--module-version`,
+`--enabled`/`--disabled`, `--overridden-only`, `--exact`/`--regex`, `--where JSON`,
+`-f FILE|-`, `--page`/`--size`/`--limit`, `--resolve-vars`, `--show-secrets`
+(needs `-e`). The query language is described in
+`skills/raptor/references/config-search.md`.
+
 ### Tekton Actions
 
 Tekton Actions are pre-defined operations (e.g. `rollout-restart-deployment`, `scale-deployment`) that can be triggered against deployed resources. The Raptor CLI exposes the five `/cc-ui/v1/actions` endpoints.
@@ -1056,7 +1083,7 @@ raptor detach resource service/api --group platform -p myproject
 
 ```bash
 # List / inspect accounts
-raptor get accounts                         # all; --type CLOUD|VERSION_CONTROL|CODER
+raptor get accounts                         # all; --type CLOUD|VERSION_CONTROL
 raptor get account <ACCOUNT_ID>             # or: --name NAME
 raptor get account-orgs <ACCOUNT_ID>
 raptor get account-token-details --stack myproject
@@ -1140,15 +1167,17 @@ raptor create project-type selected-services --description "Selected services" \
 raptor delete project-type microservices
 raptor delete project-type old-a old-b --yes
 
-# Then create a project of that type
-raptor create project myproject --project-type microservices --description "..."
-
-# GitOps-enabled project on one of your VCS integrations (name or ID from
+# Then create a project of that type, on one of your VCS integrations (name or ID from
 # `raptor get accounts --type VERSION_CONTROL`); --org picks the org/group/workspace
 raptor create project myproject --project-type microservices --vcs-account acme-github --org acme
 # ...or attach an existing repository that already holds a blueprint, instead of creating one
 raptor create project myproject --project-type microservices --vcs-account acme-github \
   --vcs-url https://github.com/acme/infra.git --branch main --relative-path projects/myproject
+# No VCS integration yet? Link one first (recommended), then create the project on it
+raptor create github-app-account --name acme-github -w
+raptor create project myproject --project-type microservices --vcs-account acme-github
+# ...or, while none is linked, let Facets host the repository (GitOps disabled)
+raptor create project myproject --project-type microservices
 
 # Map which resource types are allowed for a project type.
 # No mappings = ALL resource types allowed. Adding mappings preserves unrestricted
